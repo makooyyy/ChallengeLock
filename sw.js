@@ -2,7 +2,7 @@
 // CATALOG_VERSION is rewritten automatically by scripts/sync-catalog.mjs.
 const CATALOG_VERSION = '6c5d33f1af6788bd';
 const PREFIX = 'challengelock:' + self.registration.scope + ':';
-const VERSION = PREFIX + 'v80:' + CATALOG_VERSION;
+const VERSION = PREFIX + 'v81:' + CATALOG_VERSION;
 const FILES = [
   './',
   'index.html',
@@ -16,6 +16,8 @@ const FILES = [
   'js/celebration.js',
   'js/ui.js',
   'js/ui-kit.js',
+  'js/verification.js',
+  'data/verification-rules.json',
   'js/views/updates.js',
   'js/views/guide.js',
   'js/views/hero-fieldbook.js',

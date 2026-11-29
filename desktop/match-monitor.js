@@ -1,14 +1,11 @@
 // Only public, final per-player statistics can prove these conditions. Missing
 // fields and unsupported actions remain unknown; a match win is not a challenge win.
-const RULES = {
-  go_assists: ['player_assists', 10],
-  ranked_assist: ['player_assists', 5],
-  normal_first_assist: ['player_assists', 1],
-  ranked_denies: ['denies', 10],
-  ranked_impact: ['participation', 20],
-  street_participate: ['participation', 1],
-  go_zero_death: ['player_deaths', 0, 'equal'],
-};
+// The site and desktop use the same shipped data. In the installer, copy-web
+// places it in web/data; the development checkout keeps it at the repo root.
+const fs = require('node:fs');
+const path = require('node:path');
+const rulesPath = path.join(__dirname, '../data/verification-rules.json');
+const RULES = require(fs.existsSync(rulesPath) ? rulesPath : './web/data/verification-rules.json');
 const INTERVAL = 6 * 60 * 1000;
 const validCount = (x) => Number.isSafeInteger(x) && x >= 0;
 

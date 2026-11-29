@@ -1,6 +1,26 @@
 {
-  "installerVersion": "1.42.1",
+  "installerVersion": "1.43.0",
   "releases": [
+    {
+      "version": "1.43.0",
+      "date": "2026-11-28",
+      "title": {
+        "ru": "Контракт на первом плане",
+        "en": "Your contract comes first"
+      },
+      "items": {
+        "ru": [
+          "После прокрутки сразу видны герой, условия и кнопки принятия и переброса. Настройки остаются под рукой.",
+          "Активный контракт и переход к билду героя доступны при возвращении в рулетку.",
+          "У каждого условия указан способ проверки. Подсказки для задания и следующей покупки доступны в контексте."
+        ],
+        "en": [
+          "After a roll, see your hero, conditions and the choice to accept or reroll before the settings.",
+          "Return to the roulette to find your active contract and open a build for its hero.",
+          "Each condition shows how it is verified. Get guidance for the current task and the next purchase where you need it."
+        ]
+      }
+    },
     {
       "version": "1.42.1",
       "date": "2026-11-27",

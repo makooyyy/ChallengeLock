@@ -308,6 +308,90 @@ const drills = {
     'Prepare Card Trick, wait for the Telekinesis lift, then focus fire.',
   ],
 };
+// The same editorial profile and example items as the dossier, not an inferred synergy.
+export function purchaseContext(hero, item, entry, lang) {
+  if (!hero || !item) return '';
+  const en = lang === 'en';
+  const profile = profiles.find(([id]) => id === hero.id);
+  const style = styles[profile?.[1]];
+  const phase = style?.picks.indexOf(item.id) ?? -1;
+  const stages = en
+    ? ['lane', 'mid game', 'late game']
+    : ['линия', 'середина игры', 'поздняя игра'];
+  const parts = entry?.[lang]?.sections || [];
+  const effect = parts
+    .filter((s) => s.kind === (item.isActive ? 'active' : 'passive'))
+    .flatMap((s) => s.blocks)
+    .find((b) => b.desc?.trim())
+    ?.desc.replace(/\s+/g, ' ')
+    .trim();
+  // Keep a complete short sentence (not half of a decimal or a conditional clause).
+  const first = effect?.match(/^.*?[.!?](?=\s+[A-ZА-ЯЁ]|$)/u)?.[0];
+  const stats = parts
+    .filter((s) => s.kind === 'innate')
+    .flatMap((s) => s.blocks.flatMap((b) => b.stats || []))
+    .slice(0, 2);
+  const summary =
+    (first && first.length <= 185 ? first : '') ||
+    (stats.length ? stats.map(([k, v]) => `${k}: ${v}`).join(' · ') : effect);
+  // Match the dossier's playstyle to an actual, unconditional stat, not the item name.
+  // Use English keys for grouping so RU and EN reach the same conclusion.
+  const innate = new Set(
+    entry?.en?.sections
+      ?.filter((s) => s.kind === 'innate')
+      .flatMap((s) =>
+        s.blocks.flatMap((b) =>
+          (b.stats || []).filter(([, v]) => String(v).startsWith('+')).map(([k]) => k),
+        ),
+      ),
+  );
+  const useCases = {
+    gun: [
+      ['Max Ammo', 'Fire Rate'],
+      'для непрерывного огня по открытой цели',
+      'for sustained fire on an exposed target',
+    ],
+    support: [
+      ['Outgoing Healing', 'Ability Range'],
+      'для поддержки союзника',
+      'for supporting a teammate',
+    ],
+    engage: [
+      ['Stamina', 'Move Speed', 'Sprint Speed'],
+      'для сближения перед входом в бой',
+      'for closing the gap before an engage',
+    ],
+    flank: [
+      ['Stamina', 'Move Speed', 'Sprint Speed'],
+      'для бокового захода и отхода',
+      'for a flank and a way back out',
+    ],
+    caster: [
+      ['Ability Cooldown Reduction', 'Spirit Power'],
+      'для игры от способностей',
+      'for an ability-focused game plan',
+    ],
+  };
+  const useCase = useCases[profile?.[1]];
+  const fitsStyle = useCase?.[0].some((k) => innate.has(k));
+  const why =
+    phase >= 0
+      ? en
+        ? `${hero.name}: ${stages[phase]} pick in the ${style.title[1].toLowerCase()} plan.`
+        : `${hero.name}: покупка из плана «${style.title[0]}», этап — ${stages[phase]}.`
+      : fitsStyle
+        ? `${hero.name}: ${useCase[en ? 2 : 1]}.`
+        : profile?.[3] ===
+            (item.branch === 'weapon' ? 'gun' : item.branch === 'spirit' ? 'spirit' : '')
+          ? en
+            ? `${hero.name}: matches the dossier’s ${damage[profile[3]][1].toLowerCase()} focus.`
+            : `${hero.name}: соответствует направлению «${damage[profile[3]][0]}» в досье.`
+          : en
+            ? `For ${hero.name} in this build:`
+            : `Для ${hero.name} в этой сборке:`;
+  const branches = { weapon: 'оружие', spirit: 'спиритизм', vitality: 'живучесть' };
+  return `${why} ${summary || (en ? `${item.branch}, tier ${item.tier} · ${item.isActive ? 'active' : 'passive'} item.` : `${branches[item.branch]}, тир ${item.tier} · ${item.isActive ? 'активный' : 'пассивный'} предмет.`)}`;
+}
 let chosen = 'abrams';
 export function renderHeroes(root, heroes, items, lang, esc, tile) {
   const i = Number(lang === 'en'),

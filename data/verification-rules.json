@@ -1,0 +1,9 @@
+{
+  "go_assists": ["player_assists", 10],
+  "ranked_assist": ["player_assists", 5],
+  "normal_first_assist": ["player_assists", 1],
+  "ranked_denies": ["denies", 10],
+  "ranked_impact": ["participation", 20],
+  "street_participate": ["participation", 1],
+  "go_zero_death": ["player_deaths", 0, "equal"]
+}

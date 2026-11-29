@@ -465,10 +465,17 @@ export function renderLibrary(panel, section, heroes, items, lang, getBuild) {
     }
   };
 }
+let loading;
 export async function loadGuideData() {
-  if (!dictionary) {
-    const res = await fetch('data/guide-items.json');
-    if (!res.ok) throw Error('Item catalog unavailable');
-    dictionary = await res.json();
-  }
+  if (dictionary) return dictionary;
+  loading ??= fetch('data/guide-items.json')
+    .then(async (res) => {
+      if (!res.ok) throw Error('Item catalog unavailable');
+      dictionary = await res.json();
+      return dictionary;
+    })
+    .finally(() => {
+      loading = null;
+    });
+  return loading;
 }

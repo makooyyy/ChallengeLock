@@ -1642,3 +1642,124 @@ body.desktop .titlebar {
   min-width: 0;
   padding: 0.6rem 0.9rem;
 }
+
+/* A rolled contract is the page, not a receipt beneath the generator. */
+html:not(.desktop-compact) #p-roulette.contract-home .studio-intro {
+  display: block;
+  min-height: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.contract-home .studio-intro h1 {
+  margin: 4px 0 0;
+  font-size: clamp(26px, 3vw, 40px);
+}
+#roll-settings {
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+#roll-settings summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+#roll-settings summary::marker {
+  content: '';
+}
+#roll-settings summary > svg {
+  flex: none;
+  margin-left: auto;
+}
+#roll-settings[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.home-setup-values {
+  color: var(--muted);
+}
+.home-setup-body {
+  padding: 0 16px 12px;
+}
+#p-roulette .home-new-roll {
+  padding: 0;
+  justify-content: start;
+}
+#p-roulette .home-new-roll #spin {
+  width: auto;
+  min-height: 40px;
+  padding-inline: 16px;
+}
+.desktop-compact #roll-settings,
+#p-roulette .home-new-roll[hidden] {
+  display: none;
+}
+@media (min-width: 900px) {
+  html:not(.desktop-compact) .contract-home .roulette-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2.4fr) minmax(234px, 0.85fr);
+    align-items: start;
+  }
+  html:not(.desktop-compact) .contract-home .mach .reel-stage:has(.hero-display) {
+    grid-template-columns: minmax(140px, 0.68fr) minmax(0, 1.5fr);
+    padding: 0;
+  }
+  .contract-home .paper .preview-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  html:not(.desktop-compact) .contract-home .mach .conditions .condition-reel {
+    padding: 8px 0 10px 38px;
+  }
+  .contract-home .mach .condition-number {
+    top: 9px;
+    width: 27px;
+    height: 27px;
+  }
+  .contract-home .mach .condition-result {
+    padding-top: 0;
+  }
+  .contract-home .mach .condition-result p {
+    margin-top: 3px;
+    line-height: 1.45;
+  }
+}
+html:not(.desktop-compact) #p-roulette.contract-home .studio-intro h1 {
+  color: var(--ink);
+  outline: none;
+  font-size: clamp(26px, 2.6vw, 36px);
+}
+html:not(.desktop-compact) #p-roulette.contract-home .studio-intro > div {
+  padding: 0;
+}
+@media (min-width: 900px) {
+  html:not(.desktop-compact) .contract-home .studio-intro .eyebrow {
+    display: none;
+  }
+  html:not(.desktop-compact) .contract-home .studio-intro h1 {
+    line-height: 1.15;
+  }
+  html:not(.desktop-compact) .contract-home .hero-reel:has(.hero-display) {
+    max-height: 480px;
+  }
+  html:not(.desktop-compact) .contract-home .paper .result-actions button {
+    padding-inline: 8px;
+    gap: 5px;
+    overflow-wrap: normal;
+  }
+  html:not(.desktop-compact) .playing-contract .mach .conditions .condition-reel {
+    padding-block: 5px;
+  }
+  html:not(.desktop-compact) .playing-contract .mach .condition-top {
+    min-height: 18px;
+  }
+  html:not(.desktop-compact) #p-roulette.playing-contract .progress-check {
+    margin-top: 5px;
+    min-height: 32px;
+  }
+}

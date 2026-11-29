@@ -1,3 +1,5 @@
+import { loadGuideData } from './views/guide-library.js';
+import { purchaseContext } from './views/hero-fieldbook.js';
 import { showGameExport } from './game-export-ui.js';
 import { decodeGameBuild } from './game-export.js';
 import { rememberFocus, revealResult } from './tool-focus.js';
@@ -84,6 +86,19 @@ export function renderBuilder() {
    .join('')}</select></label></div>
  <label class="chk lab-keep"><input type="checkbox" id="build-keep" ${s.keepHero ? 'checked' : ''}>${t('keepHero')}</label></details><button class="spin" id="rb">${icon('shuffle', 18)}${t(b ? 'rebuild' : 'createBuild')}</button><button class="ghost" id="build-import">${icon('download', 18)}${t('importGame')}</button><p class="lab-help">${t('buildMethod')}</p></section>
  <section class="lab-result" aria-live="polite">${b ? result(b, stale) : `<div class="lab-empty"><div class="lab-empty-icon">${icon('layers', 36)}</div><span class="eyebrow">BUILD LAB</span><h2>${t('labEmptyTitle')}</h2><p>${t('labEmptyText')}</p><div class="lab-preview-items">${[1, 2, 3].map((n) => `<span>${String(n).padStart(2, '0')}${icon('layers', 24)}</span>`).join('')}</div>`}</section></div>`;
+  const explanation = p.querySelector('[data-purchase-context]');
+  if (explanation && b) {
+    const next = nextPurchase(b),
+      owner = hero(b.hero),
+      lang = S.lang;
+    // Update only this card: buying, deferring or switching hero may have replaced it.
+    void loadGuideData()
+      .then((dictionary) => {
+        if (explanation.isConnected)
+          explanation.textContent = purchaseContext(owner, next, dictionary[next.id], lang);
+      })
+      .catch(() => {}); // The card already has its offline summary from the core catalog.
+  }
   restoreFocus();
   p.querySelector('#build-advanced').ontoggle = (e) => {
     advanced = e.currentTarget.open;
@@ -177,7 +192,7 @@ function reportBuild() {
 function purchaseCard(b) {
   const next = nextPurchase(b);
   return `<section class="card build-shopping"><div><small>${t(next ? 'nextPurchase' : 'shoppingDone')}</small>
-    ${next ? `<h3>${esc(next.name)}</h3><b>${money(next.cost)} ${t('soulsLabel')}</b>` : ''}</div>
+    ${next ? `<h3>${esc(next.name)}</h3><b>${money(next.cost)} ${t('soulsLabel')}</b><p class="lab-help" data-purchase-context>${esc(purchaseContext(hero(b.hero), next, null, S.lang))}</p>` : ''}</div>
     ${next ? `<button class="pb" data-buy-next="${esc(next.id)}">${t('markPurchased')}</button>` : ''}
     ${undo?.build === b ? `<button id="undo-buy" class="ghost">${t('undoBuy')} · ${esc(item(undo.id).name)}</button>` : ''}</section>`;
 }

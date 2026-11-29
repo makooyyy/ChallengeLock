@@ -35,6 +35,7 @@ import { validateData, normalizeState, options, GAME_MODES } from './validation.
 import { parseHash, linkFor, setHash, copy, drawCard } from './share.js';
 import { checkForUpdates } from './update-check.js';
 import { challengeTips } from './views/challenge-tips.js';
+import { verificationLabel, connectionLabels } from './verification.js';
 import { syncTimeline, watchTimeline } from './views/timeline.js';
 import { renderGuide } from './views/guide.js';
 import { releasesOf, siteVersionOf, renderUpdates } from './views/updates.js';
@@ -225,17 +226,30 @@ function paintCatalog() {
     el.append(a);
   }
 }
-let tipId = null;
+function showConditionTip(trigger, id) {
+  const active = C(id);
+  const tip = challengeTips.get(id);
+  if (!active || !tip || !RT.cur?.conds.includes(id)) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'game-export-dialog contract-advice';
+  dialog.setAttribute('aria-labelledby', 'tip-title');
+  dialog.innerHTML = `<small class="eyebrow">${esc(H(RT.cur.hero).name)} · ${esc(modeName(RT.cur))}</small><h2 tabindex="-1" id="tip-title">${esc(loc(active.name))}</h2><p class="advice-rule">${esc(loc(active.desc))}</p><h3>${t('tipHow')}</h3><p>${esc(loc(tip))}</p><form method="dialog"><button class="pb" data-tip-return>${S.lang === 'en' ? 'Close tip' : 'Закрыть подсказку'}</button></form>`;
+  dialog.addEventListener(
+    'close',
+    () => {
+      dialog.remove();
+      if (trigger.isConnected) trigger.focus();
+    },
+    { once: true },
+  );
+  document.body.append(dialog);
+  dialog.showModal();
+  dialog.querySelector('h2').focus();
+}
 function viewFieldGuide() {
   const panel = $('#p-guide');
   const current = RT.cur;
   const ids = (current?.conds || []).filter((id) => challengeTips.has(id));
-  const active = ids.includes(tipId) ? C(tipId) : null;
-  if (active) {
-    const hero = H(current.hero);
-    panel.innerHTML = `<div class="guide-head"><h1>${t('tab.guide')}</h1></div><article class="guide-sheet contract-advice"><small class="eyebrow">${esc(hero.name)} · ${esc(modeName(current))}</small><h2 tabindex="-1" id="tip-title">${esc(loc(active.name))}</h2><p class="advice-rule">${esc(loc(active.desc))}</p><h3>${t('tipHow')}</h3><p>${esc(loc(challengeTips.get(active.id)))}</p><div class="tip-actions"><button class="pb" data-tip-return="${esc(active.id)}">${t('tipReturn')}</button><button data-tab="guide">${t('tipBrowse')}</button></div></article>`;
-    return;
-  }
   panel.innerHTML = '<div class="guide-standard"></div>';
   const guide = panel.firstElementChild;
   renderGuide(guide, RT.data.items, S.lang, RT.data.heroes, () => RT.build);
@@ -292,6 +306,14 @@ function stampAcceptance(contract) {
   panel.append(receipt);
   setTimeout(() => receipt.remove(), 1500);
 }
+function revealContractHome() {
+  const heading = $('#p-roulette .studio-intro h1');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  document.scrollingElement?.scrollTo(0, 0);
+  $('.pad')?.scrollTo(0, 0);
+}
 function viewRoulette() {
   const p = $('#p-roulette');
   p.innerHTML =
@@ -311,7 +333,35 @@ function viewRoulette() {
     <div class="board-actions"><button class="spin" id="spin">${icon('shuffle')}<span id="spin-label">${t('spin')}</span><kbd>SPACE</kbd></button></div>
     <details class="board-options"><summary><span>${icon('settings', 14)}${t('extraSettings')}</span>${icon('chevron', 14)}</summary><div class="options-content"><label class="chk"><input type="checkbox" id="snd" ${S.sound ? 'checked' : ''}>${t('soundOn')}</label><label class="chk"><input type="checkbox" id="fsame" ${S.friend.same ? 'checked' : ''}>${t('sameHero')}</label><label class="chk">${t('player')}<input type="number" id="fpl" min="1" max="9" value="${S.friend.player}" class="num" ${S.friend.same ? 'disabled' : ''}></label><p class="keyboard-hint">${t('keys')}</p></div></details>
   </section><section class="paper" id="contract" aria-live="polite" tabindex="-1"></section></div>`;
-  $('#p-roulette').classList.toggle('playing-contract', !!RT.cur && !RT.preview && !RT.finished);
+  const active = !!RT.cur && !RT.preview && !RT.finished;
+  p.classList.toggle('playing-contract', active);
+  p.classList.toggle('contract-home', !!RT.cur);
+  if (RT.cur) {
+    // Keep the same reels, locks and controls in every state: moving the setup
+    // controls below the result must not create a second copy of the contract.
+    const heading = $('.studio-intro');
+    heading.innerHTML = `<div><small class="eyebrow">${t('tab.roulette')}</small><h1>${t(active ? 'homeActive' : RT.finished ? 'homeFinished' : 'homePreview')}</h1></div>`;
+    const layout = $('.roulette-layout');
+    const settings = document.createElement('details');
+    settings.id = 'roll-settings';
+    settings.hidden = active;
+    settings.innerHTML = `<summary><b>${t('sessionSetup')}</b><span class="home-setup-values">${t('gameMode.' + S.gameMode)} · ${t('diff.' + S.diff)}</span>${icon('chevron', 16)}</summary>`;
+    const settingsBody = document.createElement('div');
+    settingsBody.className = 'home-setup-body';
+    for (const selector of [
+      '.session-toolbar',
+      '.mode-picker',
+      '.board-toolbar',
+      '.filter-summary',
+      '.board-options',
+    ])
+      settingsBody.append(p.querySelector(selector));
+    settings.append(settingsBody);
+    const actions = p.querySelector('.board-actions');
+    actions.classList.add('home-new-roll');
+    actions.hidden = active;
+    layout.after(settings, actions);
+  }
   paintReels(RT.cur, false);
   paintContract();
   setBusy(RT.busy);
@@ -335,7 +385,7 @@ function paintReels(res, animate) {
             )}</div><div><b>${t('whoNext')}</b><small>${activeHeroes().length} ${t('heroesReady')}</small></div></div>`;
     } else
       el.innerHTML = entry
-        ? `<div class="condition-result"><h3>${esc(loc(entry.name))}</h3><p>${esc(loc(entry.desc))}</p>${challengeTips.has(entry.id) ? `<button data-condition-tip="${esc(entry.id)}" class="condition-tip">${t('tipHow')}${icon('arrow', 14)}</button>` : ''}</div>`
+        ? `<div class="condition-result"><h3>${esc(loc(entry.name))}</h3><p>${esc(loc(entry.desc))}</p>${conditionVerificationBadge(entry.id)}${challengeTips.has(entry.id) ? `<button data-condition-tip="${esc(entry.id)}" class="condition-tip">${t('tipHow')}${icon('arrow', 14)}</button>` : ''}</div>`
         : `<div class="condition-empty">${res ? t('unusedCondition') : t('conditionPlaceholder')}</div>`;
     const lock = $(`.reel[data-i="${i}"] .lk`);
     lock.innerHTML =
@@ -366,6 +416,14 @@ function paintReels(res, animate) {
       );
   }
   return Promise.all(promises);
+}
+function conditionVerificationBadge(id) {
+  const check =
+    !RT.preview && RT.cur && RT.match?.key === resultKey(RT.cur)
+      ? RT.match.checks?.find((c) => c.id === id)
+      : null;
+  const label = verificationLabel(id, !!desktop?.matchState, check);
+  return `<span class="verification-badge" data-verification="${label}">${esc(t(label))}</span>`;
 }
 function verifiedCondition(id) {
   return (
@@ -411,13 +469,13 @@ function paintContract() {
     return;
   }
   if (RT.preview) {
-    el.innerHTML = `<div class="contract-top"><h2>${t('previewTitle')}</h2></div><p class="contract-note">${t('previewNote')}</p><div class="result-actions preview-actions"><button class="pb" id="accept-contract">${t('acceptContract')}</button><button class="reroll-button" id="reroll">${icon('refresh', 17)}${t('reroll')}<small id="rr">${RT.rerolls}</small></button></div><small id="reroll-hint" role="status"></small><div class="share-actions"><button id="cl">${t('copyLink')}</button></div>`;
+    el.innerHTML = `<div class="contract-top"><h2>${t('previewTitle')}</h2></div><p class="contract-note">${t('homeDuration')}</p><div class="result-actions preview-actions"><button class="pb" id="accept-contract">${t('homeAccept')}</button><button class="reroll-button" id="reroll">${icon('refresh', 17)}${t('reroll')}<small id="rr">${RT.rerolls}</small></button></div><small id="reroll-hint" role="status"></small><div class="share-actions"><button id="cl">${t('copyLink')}</button></div>`;
     return;
   }
   el.innerHTML = `<div class="contract-top"><h2 class="eyebrow">${t('yourContract')}</h2>${difficultyBadge(x)}</div>
   ${RT.finished ? `<div class="completion-status ${x.outcome === 'fail' ? 'failed' : ''}">${icon(x.outcome === 'done' ? 'check' : 'close', 17)}${t(x.outcome === 'done' ? 'completedStatus' : 'failedStatus')}</div>` : ''}
   <div class="result-actions"><button class="pb" id="done" ${RT.finished ? 'disabled' : ''}>${icon('check', 16)}${t('done')}</button><button class="pb o" id="failb" ${RT.finished ? 'disabled' : ''}>${icon('close', 15)}${t('fail')}</button></div>
-  ${!RT.finished ? `<button class="pb contract-build" id="contract-build">${icon('layers', 16)}${t('buildThisHero')}</button><p>${RT.ban?.hero === x.hero ? esc(banRule(RT.ban)) : ''}</p><button class="pb" data-tab="ban">${t('addBan')}</button>` : ''}
+  ${!RT.finished ? `<button class="pb contract-build" id="contract-build">${icon('layers', 16)}${esc(t('homeBuild').replace('{hero}', H(x.hero).name))}</button><p>${RT.ban?.hero === x.hero ? esc(banRule(RT.ban)) : ''}</p><button class="pb" data-tab="ban">${t('addBan')}</button>` : ''}
   <button class="pb friend-challenge" id="cf">${icon('shield', 15)}${t('challengeFriend')}</button>
   ${RT.finished ? `<button class="review-stamp" id="review-stamp">${icon('shield', 17)}${t('reviewStamp')}${icon('arrow', 15)}</button>` : ''}
   <div class="share-actions"><button id="cl">${icon('link', 14)}${t('copyLink')}</button><button id="ct">${icon('copy', 14)}${t('copyText')}</button><button id="cp">${icon('download', 14)}${t('png')}</button></div>
@@ -484,6 +542,7 @@ async function doRoll(reroll, opt = {}) {
   RT.timer = { ms: 0, run: false, t0: 0 };
   setHash(RT.cur);
   show('roulette');
+  revealContractHome();
   RT.busy = true;
   setBusy(true);
   beep(330);
@@ -545,9 +604,8 @@ function checkDeadlines() {
     persist();
     RT.cur.outcome = 'fail';
     RT.finished = true;
-    setBusy(RT.busy);
     RT.timer.run = false;
-    paintContract();
+    viewRoulette();
     if (RT.tab === 'roulette') showCelebration(RT.cur, H(RT.cur.hero), RT.data.challenges);
   }
   paintHeader();
@@ -795,29 +853,9 @@ function overlayCard() {
 function matchStatus() {
   const m = RT.match || {};
   const en = S.lang === 'en';
-  const phase = {
-    idle: en ? 'Waiting for a match' : 'Ожидание матча',
-    waiting: en ? 'Challenge ready — waiting for a match' : 'Челлендж выбран — ожидание матча',
-    playing: en ? 'Match in progress' : 'Матч идёт',
-    ended: en ? 'Match ended' : 'Матч закончился',
-    interrupted: en
-      ? 'Disconnected — result needs confirmation'
-      : 'Соединение прервано — результат нужно подтвердить',
-  };
-  const api = {
-    disabled: en ? 'API disabled' : 'API отключён',
-    'no-account': en ? 'Sign in to Steam' : 'Войди в Steam',
-    ready: en ? 'API connected' : 'API подключён',
-    loading: en ? 'Checking match history…' : 'Проверяю историю матчей…',
-    waiting: en
-      ? 'Waiting for match data. You can confirm manually.'
-      : 'Ожидаю данные матча. Можно подтвердить результат вручную.',
-    unavailable: en
-      ? 'API unavailable; will retry automatically.'
-      : 'API недоступен; повторю запрос автоматически.',
-    verified: en ? 'Match statistics received' : 'Статистика матча получена',
-  };
-  const current = RT.cur && m.key === resultKey(RT.cur);
+  const current = !RT.preview && RT.cur && m.key === resultKey(RT.cur);
+  const { game, history } = connectionLabels(m, current);
+  const summary = `<strong>${esc(t(game))}</strong>${history ? `<small>${esc(t(history))}</small>` : ''}`;
   const checks = current ? m.checks || [] : [];
   let review = '';
   if (current && !RT.finished && m.candidates?.length) {
@@ -858,6 +896,7 @@ function matchStatus() {
     ];
     return (
       '<div class="match-status">' +
+      summary +
       review +
       groups
         .filter(([, cs]) => cs.length)
@@ -869,8 +908,7 @@ function matchStatus() {
       '</div>'
     );
   }
-  const late = m.phase === 'playing' && !current;
-  return `<div class="match-status">${review}<strong>${esc(phase[m.phase] || phase.idle)}</strong><small>${esc(api[m.api] || '')}</small>${late ? `<small>${en ? 'Joined an ongoing match. Automatic completion is available from the next match.' : 'Подключились к уже начатому матчу. Автозачёт доступен со следующего матча.'}</small>` : ''}${['stale', 'missing'].includes(m.logHealth) ? `<small>${en ? 'No fresh log. Add -condebug in Steam launch options and restart Deadlock.' : 'Нет свежего журнала. Нужен -condebug в параметрах Steam и перезапуск Deadlock.'}</small>` : ''}${current && m.matchId ? `<small>${en ? 'Match' : 'Матч'} #${m.matchId} · ${m.stats?.kills ?? '—'}/${m.stats?.deaths ?? '—'}/${m.stats?.assists ?? '—'}</small>` : ''}</div>`;
+  return `<div class="match-status">${summary}${review}</div>`;
 }
 function updateMatch(state) {
   if (!state) return;
@@ -925,23 +963,9 @@ function updateMatch(state) {
 }
 function connectionSummary() {
   const m = RT.match || {};
-  const log = {
-    ready: 'logReady',
-    receiving: 'logReady',
-    missing: 'logMissing',
-    stale: 'logStale',
-    'not-running': 'logStopped',
-  };
-  const api = {
-    disabled: 'apiOff',
-    'no-account': 'apiAccount',
-    unavailable: 'apiError',
-    ready: 'apiReady',
-    verified: 'apiReady',
-    waiting: 'apiWait',
-    loading: 'apiWait',
-  };
-  return `<p>${t('matchDetection')} · ${t(log[m.logHealth] || 'statusUnknown')}</p><p>${t('matchHistory')} · ${t(api[m.api] || 'statusUnknown')}</p>`;
+  const current = !RT.preview && RT.cur && m.key === resultKey(RT.cur);
+  const { game, history } = connectionLabels(m, current);
+  return `<p>${esc(t(game))}</p>${history ? `<p>${esc(t(history))}</p>` : ''}${['missing', 'stale'].includes(m.logHealth) ? `<small>${esc(t('verifyLogHelp'))}</small>` : ''}`;
 }
 function gameCard() {
   const en = S.lang === 'en';
@@ -1150,6 +1174,8 @@ function bind() {
     const d = b.dataset;
     if (b.id === 'back-to-roll') {
       show('roulette');
+      const setup = $('#roll-settings');
+      if (setup && !setup.hidden) setup.open = true;
       $('#configure-pool')?.focus();
       return;
     }
@@ -1171,20 +1197,12 @@ function bind() {
       return fromHash(parseHash(new URL(linkFor(next)).hash));
     }
     if (d.conditionTip && RT.cur?.conds.includes(d.conditionTip)) {
-      tipId = d.conditionTip;
-      show('guide');
-      $('#tip-title')?.focus();
-      return;
-    }
-    if (d.tipReturn) {
-      tipId = null;
-      show('roulette');
-      document.querySelector('[data-condition-tip="' + CSS.escape(d.tipReturn) + '"]')?.focus();
+      showConditionTip(b, d.conditionTip);
       return;
     }
     if (d.tab) {
-      tipId = null;
       show(d.tab);
+      if (d.tab === 'roulette' && RT.cur && !RT.preview && !RT.finished) revealContractHome();
       if (b.id === 'configure-pool') $('#hero-search')?.focus();
 
       return;
@@ -1284,6 +1302,9 @@ function bind() {
     }
     if (d.diff) {
       S.diff = d.diff;
+      const setupValues = $('.home-setup-values');
+      if (setupValues)
+        setupValues.textContent = `${t('gameMode.' + S.gameMode)} · ${t('diff.' + S.diff)}`;
       RT.locks = [false, false, false, false];
       paintReels(RT.cur, false);
       persist();
@@ -1321,6 +1342,7 @@ function bind() {
       );
       persist();
       viewRoulette();
+      revealContractHome();
       stampAcceptance(RT.cur);
       return;
     }
@@ -1639,9 +1661,38 @@ export async function boot() {
         if (el.textContent !== value) el.textContent = value;
       });
   }, 1000);
+  // An explicit tab/guide action stays put. Coming back from the game is a
+  // separate transition; never roll, re-accept, or restart the match timer here.
+  let away = false;
+  function returnToContract() {
+    if (!away || document.hidden) return;
+    away = false;
+    checkDeadlines();
+    if (
+      !RT.cur ||
+      RT.preview ||
+      RT.finished ||
+      RT.busy ||
+      celebrationOpen() ||
+      document.querySelector('dialog[open]')
+    )
+      return;
+    show('roulette');
+    revealContractHome();
+  }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkDeadlines();
+    if (document.hidden) away = true;
+    else {
+      checkDeadlines();
+      returnToContract();
+    }
   });
+  if (desktop) {
+    addEventListener('blur', () => {
+      away = true;
+    });
+    addEventListener('focus', returnToContract);
+  }
   restoreTimer();
   const notice = document.createElement('p');
   notice.id = 'data-notice';

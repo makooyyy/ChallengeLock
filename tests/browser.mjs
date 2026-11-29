@@ -329,7 +329,13 @@ try {
   await page.waitForSelector('#contract h2');
   assert(await page.evaluate(async () => (await caches.keys()).includes('unrelated-test-cache')));
   await context.setOffline(false);
+  // Results take priority over setup; expand the settings before editing them.
+  const openRollSettings = async () => {
+    const summary = page.locator('#roll-settings:not([open]) > summary');
+    if (await summary.isVisible()) await summary.click();
+  };
   // Enter settings directly from the roulette and restore keyboard focus on return.
+  await openRollSettings();
   await page.click('#configure-pool');
   assert(await page.locator('#hero-search').evaluate((el) => el === document.activeElement));
   await page.fill('#hero-search', 'abrams');
@@ -394,6 +400,7 @@ try {
   // Mode selection resets only the active view and survives reload and sharing.
   await page.click('[data-tab="roulette"]');
   for (const mode of ['street', 'ranked', 'normal']) {
+    await openRollSettings();
     await page.click('[data-game-mode="' + mode + '"]');
     assert.equal(
       await page.locator('[data-game-mode="' + mode + '"]').getAttribute('aria-pressed'),
@@ -1017,6 +1024,8 @@ try {
   assert.equal(await timelinePage.locator('[data-game-clock]').innerText(), '0:00');
   await timelinePage.close();
   await desk.close();
+  const { runContractHome } = await import('./contract-home.mjs');
+  await runContractHome({ browser, origin, screenshotDir: process.env.HOME_SCREENSHOTS });
   assert.deepEqual(errors, []);
   console.log(
     'PASS browser: deep links, history, locks, clean-session replay, duplicate completion, hash changes, failed-roll transaction, empty builds/bans, corrupt storage, malformed links, language, mobile, offline PWA, cache isolation; no page errors.',
